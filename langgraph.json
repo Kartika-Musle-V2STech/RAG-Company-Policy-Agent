@@ -1,0 +1,9 @@
+{
+    "dependencies": [
+        "."
+    ],
+    "graphs": {
+        "company_policy_rag": "./src/graph_entrypoint.py:graph"
+    },
+    "env": ".env"
+}

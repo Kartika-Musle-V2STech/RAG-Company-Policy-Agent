@@ -1,0 +1,12 @@
+pypdf==4.0.1
+chromadb==0.4.22
+sentence-transformers==2.3.1
+rank-bm25==0.2.2
+langgraph==0.2.45
+langchain-core==0.3.14
+langchain-community==0.3.0
+langchain-ollama==0.2.0
+langchain-text-splitters==0.3.0
+numpy==1.26.3
+pydantic==2.6.1
+langgraph-cli==0.1.0
