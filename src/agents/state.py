@@ -1,14 +1,14 @@
-"""
-Graph state schema for RAG workflow
-"""
-
-from typing import TypedDict, List, Dict
+from typing import TypedDict, List
+from langchain_core.messages import BaseMessage
 
 
-class GraphState(TypedDict):
-    """Represents the graph state"""
+class GraphState(TypedDict, total=False):
+
+    messages: List[BaseMessage]
 
     question: str
+    documents: list
     generation: str
-    documents: List[Dict]
     retries: int
+    hallucination_check: str
+    answer_useful: str

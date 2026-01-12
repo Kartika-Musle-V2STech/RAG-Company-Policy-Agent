@@ -83,14 +83,6 @@ class VectorStore:
     ) -> Dict:
         """
         Query the vector store
-
-        Args:
-            query_embedding: Query vector
-            top_k: Number of results to return
-            filter_metadata: Optional metadata filters
-
-        Returns:
-            Query results with documents, metadatas, distances
         """
         results = self.collection.query(
             query_embeddings=[query_embedding], n_results=top_k, where=filter_metadata

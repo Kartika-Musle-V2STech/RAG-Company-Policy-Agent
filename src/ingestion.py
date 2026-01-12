@@ -14,11 +14,6 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-# ============================================================================
-# PDF LOADING
-# ============================================================================
-
-
 class PDFLoader:
     """Load and extract text from PDF files"""
 
@@ -28,12 +23,6 @@ class PDFLoader:
     def load_single_pdf(self, pdf_path: Path) -> List[Dict]:
         """
         Load a single PDF and extract text page by page
-
-        Args:
-            pdf_path: Path to PDF file
-
-        Returns:
-            List of dicts with page text and metadata
         """
         documents = []
 
@@ -72,9 +61,6 @@ class PDFLoader:
     def load_all_pdfs(self) -> List[Dict]:
         """
         Load all PDFs from the directory
-
-        Returns:
-            List of all documents with metadata
         """
         all_documents = []
         pdf_files = list(self.pdf_directory.glob("*.pdf"))
@@ -93,11 +79,6 @@ class PDFLoader:
         return all_documents
 
 
-# ============================================================================
-# TEXT SPLITTING (Using LangChain)
-# ============================================================================
-
-
 class TextSplitter:
     """Split documents into overlapping chunks using LangChain"""
 
@@ -110,7 +91,6 @@ class TextSplitter:
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
 
-        # Initialize LangChain's RecursiveCharacterTextSplitter
         self.splitter = RecursiveCharacterTextSplitter(
             chunk_size=chunk_size,
             chunk_overlap=chunk_overlap,
@@ -126,12 +106,6 @@ class TextSplitter:
     def split_text(self, text: str) -> List[str]:
         """
         Split text into chunks using LangChain splitter
-
-        Args:
-            text: Input text to split
-
-        Returns:
-            List of text chunks
         """
         chunks = self.splitter.split_text(text)
         return chunks
@@ -139,12 +113,6 @@ class TextSplitter:
     def split_documents(self, documents: List[Dict]) -> List[Dict]:
         """
         Split multiple documents into chunks
-
-        Args:
-            documents: List of docs with 'text' and 'metadata'
-
-        Returns:
-            List of chunked documents with updated metadata
         """
         chunked_docs = []
 
@@ -170,11 +138,6 @@ class TextSplitter:
         return chunked_docs
 
 
-# ============================================================================
-# EMBEDDING GENERATION
-# ============================================================================
-
-
 class Embedder:
     """Generate embeddings using sentence-transformers"""
 
@@ -187,12 +150,6 @@ class Embedder:
     def embed_text(self, text: str) -> List[float]:
         """
         Generate embedding for a single text
-
-        Args:
-            text: Input text
-
-        Returns:
-            Embedding vector as list
         """
         embedding = self.model.encode(text, convert_to_numpy=True)
         return embedding.tolist()
@@ -200,13 +157,6 @@ class Embedder:
     def embed_batch(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
         """
         Generate embeddings for multiple texts
-
-        Args:
-            texts: List of input texts
-            batch_size: Batch size for processing
-
-        Returns:
-            List of embedding vectors
         """
         logger.info(f"Generating embeddings for {len(texts)} texts")
 

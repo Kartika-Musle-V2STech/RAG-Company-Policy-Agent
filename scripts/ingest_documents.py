@@ -33,9 +33,6 @@ def main():
     print("=" * 70)
     print()
 
-    # ------------------------------------------------------------------
-    # [1/5] Load PDFs
-    # ------------------------------------------------------------------
     print("[1/5] Loading PDF documents...")
     print(f"      Source: {PDF_DIR}")
     print()
@@ -50,9 +47,6 @@ def main():
     print(f"✅ Loaded {len(documents)} pages from PDFs")
     print()
 
-    # ------------------------------------------------------------------
-    # [2/5] Semantic chunking (BUFFER-BASED, FIXED)
-    # ------------------------------------------------------------------
     print("[2/5] Splitting documents into semantic chunks...")
     print()
 
@@ -68,7 +62,7 @@ def main():
         buffer = []
 
         for line in lines:
-            # Section header
+
             if line.isupper() or line.endswith(":"):
                 if buffer:
                     chunked_documents.append(
@@ -90,7 +84,6 @@ def main():
 
             buffer.append(line)
 
-            # Flush buffer when meaningful
             if len(" ".join(buffer)) >= 180:
                 chunked_documents.append(
                     {
@@ -106,7 +99,6 @@ def main():
                 chunk_counter += 1
                 buffer = []
 
-        # Flush remaining buffer for the page
         if buffer:
             chunked_documents.append(
                 {
@@ -124,9 +116,6 @@ def main():
     print(f"Created {len(chunked_documents)} semantic chunks")
     print()
 
-    # ------------------------------------------------------------------
-    # [3/5] Generate embeddings
-    # ------------------------------------------------------------------
     print("[3/5] Generating embeddings...")
     print(f"      Model: {EMBEDDING_MODEL}")
     print()
@@ -138,9 +127,6 @@ def main():
     print(f"Generated {len(embeddings)} embeddings")
     print()
 
-    # ------------------------------------------------------------------
-    # [4/5] Store in ChromaDB
-    # ------------------------------------------------------------------
     print("[4/5] Storing in ChromaDB...")
     print(f"      Location: {CHROMA_DIR}")
     print(f"      Collection: {CHROMA_COLLECTION_NAME}")
@@ -159,9 +145,6 @@ def main():
     print(f"ChromaDB now contains {vector_store.collection.count()} documents")
     print()
 
-    # ------------------------------------------------------------------
-    # [5/5] Build BM25 index
-    # ------------------------------------------------------------------
     print("[5/5] 🔍 Building BM25 index...")
     print(f"      Location: {BM25_INDEX_PATH}")
     print()
@@ -172,9 +155,6 @@ def main():
     print("BM25 index saved")
     print()
 
-    # ------------------------------------------------------------------
-    # Summary
-    # ------------------------------------------------------------------
     print("=" * 70)
     print("INGESTION COMPLETE!")
     print("=" * 70)
