@@ -10,7 +10,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import (
     CHROMA_DIR,
-    BM25_INDEX_PATH,
     CHROMA_COLLECTION_NAME,
     EMBEDDING_MODEL,
     VECTOR_WEIGHT,
@@ -18,8 +17,12 @@ from src.config import (
     TOP_K_VECTOR,
     TOP_K_BM25,
 )
+
+from langchain_core.documents import Document
 from src.ingestion import Embedder
-from src.retrieval import VectorStore, BM25Retriever, HybridRetriever
+from src.retrieval import VectorStore
+from src.retrieval.bm25_retriever import BM25KeywordRetriever
+from src.retrieval.hybrid_retriever import HybridRetriever
 from src.agents.graph import create_graph
 from src.agents.state import GraphState
 import logging
@@ -37,22 +40,35 @@ def initialize_rag_system():
     embedder = Embedder(model_name=EMBEDDING_MODEL)
 
     vector_store = VectorStore(
-        persist_directory=CHROMA_DIR, collection_name=CHROMA_COLLECTION_NAME
+        persist_directory=CHROMA_DIR,
+        collection_name=CHROMA_COLLECTION_NAME,
     )
 
-    bm25_retriever = BM25Retriever()
-    bm25_retriever.load_index(BM25_INDEX_PATH)
+    vector_retriever = vector_store.as_retriever(search_kwargs={"k": TOP_K_VECTOR})
+
+    raw_docs = vector_store.get_all_documents()
+
+    documents = [
+        Document(
+            page_content=doc["text"],
+            metadata=doc["metadata"],
+        )
+        for doc in raw_docs
+    ]
+
+    bm25_retriever = BM25KeywordRetriever(
+        documents=documents,
+        top_k=TOP_K_BM25,
+    )
 
     hybrid_retriever = HybridRetriever(
-        vector_store=vector_store,
-        bm25_retriever=bm25_retriever,
-        embedder=embedder,
-        vector_weight=VECTOR_WEIGHT,
+        bm25_retriever=bm25_retriever.retriever,
+        vector_retriever=vector_retriever,
         bm25_weight=BM25_WEIGHT,
+        vector_weight=VECTOR_WEIGHT,
     )
 
     graph = create_graph(hybrid_retriever)
-
     return graph
 
 
@@ -62,7 +78,7 @@ def main():
     graph = initialize_rag_system()
 
     print("\n" + "=" * 70)
-    print("🤖 COMPANY POLICY RAG - QUERY SYSTEM")
+    print("COMPANY POLICY RAG - QUERY SYSTEM")
     print("=" * 70)
     print("\nType your questions (or 'quit' to exit)\n")
 
@@ -75,7 +91,7 @@ def main():
                 continue
 
             if question.lower() in ["quit", "exit", "q"]:
-                print("\n👋 Goodbye!")
+                print("\nGoodbye!")
                 break
 
             state = {
@@ -87,12 +103,15 @@ def main():
 
             result = graph.invoke(state)
 
+            print("\n" + "=" * 80)
+            print(f"QUESTION: {question}")
+            print("=" * 80)
+
             print()
-            print("📝 ANSWER:")
+            print("ANSWER:")
             print()
             print(f"\n{result['generation']}\n")
 
-            # Display sources
             if result.get("documents"):
                 print()
                 print("SOURCES:")

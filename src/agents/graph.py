@@ -2,9 +2,9 @@
 Self-corrective RAG workflow using LangGraph.
 """
 
-from typing import Dict, Any
 import logging
-
+import re
+from typing import Dict, Any
 from langgraph.graph import StateGraph, START, END
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
@@ -34,10 +34,16 @@ Respond ONLY as JSON:
 """
 
 GENERATION_PROMPT = """
-You are a company policy assistant.
+You are a helpful company policy assistant providing accurate information from company documents.
 
-Use ONLY the context below to answer the question accurately.
-If the answer is not present in the context, say so clearly.
+Use the context below to answer the question. The context may include regular text, lists, or tables.
+
+Instructions:
+- Answer clearly and concisely based only on the provided context
+- If the context contains structured data (tables with pipes | and dashes -), extract all relevant information from it
+- Present your answer in a natural, readable way
+- If the answer is not in the context, state that clearly
+- Be complete but concise
 
 Context:
 {context}
@@ -110,17 +116,19 @@ def get_grader_llm():
 
 def normalize_input(state: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Normalize input from LangSmith Chat, CLI, or API.
+    Normalize and validate user input.
+    Rejects empty or non-meaningful queries early.
     """
-    question = None
+
     messages = state.get("messages", [])
+    question = None
 
     if messages:
         last = messages[-1]
-        if hasattr(last, "content"):
+        if isinstance(last, HumanMessage):
             question = last.content
         elif isinstance(last, dict):
-            question = last.get("content")
+            question = last.get("text") or last.get("content")
         elif isinstance(last, str):
             question = last
 
@@ -130,15 +138,107 @@ def normalize_input(state: Dict[str, Any]) -> Dict[str, Any]:
     while isinstance(question, (list, tuple)):
         question = question[0] if question else None
 
-    if not question or not str(question).strip():
-        raise ValueError("No valid question found")
+    question_text = str(question).strip() if question else ""
+
+    if (
+        not question_text
+        or len(question_text) < 3
+        or not re.search(r"[a-zA-Z0-9]", question_text)
+    ):
+        return {
+            "messages": [],
+            "question": "",
+            "documents": [],
+            "generation": "Please add a valid query.",
+            "retries": 0,
+            "invalid_input": True,
+        }
+
+    messages = [HumanMessage(content=question_text)]
 
     return {
         "messages": messages,
-        "question": str(question).strip(),
+        "question": question_text,
         "documents": [],
         "generation": "",
         "retries": 0,
+        "invalid_input": False,
+    }
+
+
+def is_conversational(state: GraphState) -> str:
+    """
+    Determine if the question is conversational (greeting/small talk) or policy-related.
+    Returns 'conversational' or 'policy_query'
+    """
+    question = state["question"].lower().strip()
+
+    # Common greetings and conversational patterns
+    greetings = [
+        "hi",
+        "hello",
+        "hey",
+        "good morning",
+        "good afternoon",
+        "good evening",
+        "how are you",
+        "what's up",
+        "whats up",
+        "sup",
+        "greetings",
+        "thank you",
+        "thanks",
+        "bye",
+        "goodbye",
+        "see you",
+    ]
+
+    # Check if it's a simple greeting
+    if (
+        any(greeting in question for greeting in greetings)
+        and len(question.split()) <= 5
+    ):
+        return "conversational"
+
+    return "policy_query"
+
+
+def handle_conversation(state: GraphState) -> Dict:
+    """
+    Handle conversational queries (greetings, small talk) without document retrieval.
+    """
+    question = state["question"].lower().strip()
+
+    # Simple conversational responses
+    if any(
+        word in question
+        for word in [
+            "hi",
+            "hello",
+            "hey",
+            "good morning",
+            "good afternoon",
+            "good evening",
+        ]
+    ):
+        response = "Hello! I'm your company policy assistant. I can help you with questions about company policies, procedures, and guidelines. What would you like to know?"
+    elif any(word in question for word in ["how are you", "what's up", "whats up"]):
+        response = "I'm doing well, thank you! I'm here to help you with any questions about company policies. What can I assist you with?"
+    elif any(word in question for word in ["thank", "thanks"]):
+        response = "You're welcome! Let me know if you have any other questions about company policies."
+    elif any(word in question for word in ["bye", "goodbye", "see you"]):
+        response = "Goodbye! Feel free to come back if you have any questions about company policies."
+    else:
+        response = "I'm here to help with company policy questions. What would you like to know?"
+
+    human_messages = [
+        m for m in state.get("messages", []) if isinstance(m, HumanMessage)
+    ]
+
+    return {
+        **state,
+        "generation": response,
+        "messages": human_messages + [AIMessage(content=response)],
     }
 
 
@@ -146,12 +246,16 @@ def retrieve_documents(state: GraphState, retriever: HybridRetriever) -> Dict:
     """
     Retrieve documents using hybrid search.
     """
-    documents = retriever.search(
-        query=state["question"],
-        top_k_vector=8,
-        top_k_bm25=5,
-        final_top_k=8,
-    )
+    docs = retriever.search(state["question"])
+
+    # Normalize to your expected internal format
+    documents = [
+        {
+            "text": doc.page_content,
+            "metadata": doc.metadata,
+        }
+        for doc in docs
+    ]
 
     return {**state, "documents": documents}
 
@@ -200,14 +304,13 @@ def generate_answer(state: GraphState) -> Dict:
 
     answer = chain.invoke({"question": state["question"], "context": context})
 
-    human_messages = [
-        m for m in state.get("messages", []) if isinstance(m, HumanMessage)
-    ]
+    # Keep full conversation history for LangSmith UI
+    current_messages = state.get("messages", [])
 
     return {
         **state,
         "generation": answer,
-        "messages": human_messages + [AIMessage(content=answer)],
+        "messages": current_messages + [AIMessage(content=answer)],
     }
 
 
@@ -301,6 +404,7 @@ def create_graph(retriever: HybridRetriever):
     workflow = StateGraph(GraphState)
 
     workflow.add_node("normalize", normalize_input)
+    workflow.add_node("handle_conversation", handle_conversation)
     workflow.add_node("retrieve", lambda s: retrieve_documents(s, retriever))
     workflow.add_node("grade_documents", grade_documents)
     workflow.add_node("generate", generate_answer)
@@ -309,7 +413,18 @@ def create_graph(retriever: HybridRetriever):
     workflow.add_node("increment_retries", increment_retries)
 
     workflow.add_edge(START, "normalize")
-    workflow.add_edge("normalize", "retrieve")
+
+    # Route based on query type
+    workflow.add_conditional_edges(
+        "normalize",
+        is_conversational,
+        {"conversational": "handle_conversation", "policy_query": "retrieve"},
+    )
+
+    # Conversational path ends immediately
+    workflow.add_edge("handle_conversation", END)
+
+    # Policy query path continues through RAG pipeline
     workflow.add_edge("retrieve", "grade_documents")
     workflow.add_edge("grade_documents", "generate")
     workflow.add_edge("generate", "check_hallucination")

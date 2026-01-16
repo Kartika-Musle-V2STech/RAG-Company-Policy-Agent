@@ -1,3 +1,6 @@
+# LangGraph runtime / CLI artifacts
+.langgraph_api/
+
 # Python
 __pycache__/
 *.py[cod]
