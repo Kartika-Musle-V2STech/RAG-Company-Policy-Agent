@@ -4,7 +4,7 @@ Hybrid retriever combining vector search and BM25
 
 import logging
 from typing import List
-from langchain_classic.retrievers.ensemble import EnsembleRetriever
+from langchain.retrievers import EnsembleRetriever
 from langchain_core.documents import Document
 
 

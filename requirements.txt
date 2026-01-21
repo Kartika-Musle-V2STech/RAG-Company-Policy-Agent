@@ -10,3 +10,4 @@ langchain-text-splitters==0.3.0
 numpy==1.26.3
 pydantic==2.6.1
 langgraph-cli==0.1.0
+python-dotenv>=1.0.0

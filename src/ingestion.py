@@ -1,13 +1,12 @@
 """
 Document ingestion pipeline: PDF loading with LlamaParse, chunking, and embedding generation
-Uses LlamaParse for intelligent document parsing, LangChain for text splitting, and Ollama for embeddings
 """
 
 import os
-import requests
 from pathlib import Path
 from typing import List, Dict
 import logging
+import requests
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from llama_parse import LlamaParse
 

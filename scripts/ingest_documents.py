@@ -5,12 +5,7 @@ and store them in the vector database.
 This script prepares data for retrieval at query time.
 """
 
-import sys
-from pathlib import Path
 import logging
-
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
 from src.config import (
     PDF_DIR,
     CHROMA_DIR,
